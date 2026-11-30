@@ -142,28 +142,51 @@ def classify_and_generate_response(author_name: str, comment_text: str) -> Dict[
             f"— Dr. Isaías Cabral | CRM-MG 49.269 | RQE 33.376."
         )
 
-    # 4. Elogios / Apoio / Carinho / Engajamento Geral (Humor inteligente + incentivo sutil a compartilhar)
+    # 4. Elogios / Apoio / Carinho / Engajamento Geral
+    # Diretriz da Presidência: Manter o tom formal nobre (Quiet Luxury) com calor humano.
+    # Não pedir compartilhamento para todo mundo: esticar a corda devagar e com segurança.
     else:
         categoria = "ELOGIO_CORTESIA"
         import random
-        variacoes = [
+
+        # Pool equilibrado: a maioria das respostas é de acolhimento puro; apenas uma parcela seletiva estimula o compartilhamento sutil.
+        variacoes_acolhimento_puro = [
             (
-                f"Fico muito feliz que tenha gostado, {nome}! 😄 Já aproveita e joga aquele 'olha só isso aqui' "
-                f"no grupo da família ou das amigas — com certeza tem alguém lá que precisa dessa clareza antes de inventar moda na internet! "
-                f"E me conta aqui: qual o próximo assunto que você quer que eu descomplique?"
+                f"Muito obrigado pelo carinho e pela presença por aqui, {nome}! "
+                f"Fico muito feliz em saber que o conteúdo foi esclarecedor e útil para você. Um abraço caloroso!"
             ),
             (
-                f"Muito obrigado pelo carinho, {nome}! 🙏 Se esse conteúdo fez sentido para você, faz a boa ação do dia: "
-                f"encaminha no grupo do WhatsApp! Informação médica séria compartilhada evita muita dor de cabeça e mito por aí. "
-                f"E já me diz: ficou alguma dúvida que deixei passar no vídeo?"
+                f"Agradeço muito pelas palavras gentis, {nome}! "
+                f"Nosso compromisso é trazer sempre informação médica séria, ética e transparente para vocês. Um grande abraço!"
             ),
             (
-                f"Que alegria ler seu comentário, {nome}! Se você conhece alguém que vive com essa mesma dúvida na cabeça, "
-                f"manda esse vídeo direto pra ela no WhatsApp — você economiza horas de pesquisa no Google dela! 😉 "
-                f"Qual cirurgia ou procedimento você mais tem curiosidade de entender a fundo?"
+                f"Que gentileza sua, {nome}! É muito gratificante ver que esse diálogo sobre saúde e cirurgia plástica estruturada "
+                f"tem gerado clareza e tranquilidade. Um abraço afetuoso!"
             )
         ]
-        resposta = random.choice(variacoes)
+
+        variacoes_compartilhamento_sutil = [
+            (
+                f"Fico muito feliz que tenha gostado, {nome}! 😄 Se esse conteúdo te ajudou, compartilha no grupo das amigas! "
+                f"E me conta aqui nos comentários: qual o próximo tema que vocês gostariam de ver detalhado por aqui?"
+            ),
+            (
+                f"Muito obrigado pelo carinho, {nome}! 🙏 Se esse esclarecimento fez sentido para você, que tal encaminhar no grupo do WhatsApp? "
+                f"Informação médica séria compartilhada evita muita dúvida e mito por aí. "
+                f"E me diz: ficou algum ponto que você gostaria de aprofundar?"
+            ),
+            (
+                f"Que alegria ler seu comentário, {nome}! Se você conhece alguém que tem essa mesma dúvida, "
+                f"encaminha esse vídeo para ela — economiza bastante tempo de busca na internet! 😉 "
+                f"Qual procedimento você mais tem curiosidade de entender a fundo?"
+            )
+        ]
+
+        # 65% de acolhimento elegante e sereno; 35% de convite sutil e estratégico ao compartilhamento
+        if random.random() < 0.65:
+            resposta = random.choice(variacoes_acolhimento_puro)
+        else:
+            resposta = random.choice(variacoes_compartilhamento_sutil)
 
     return {"categoria": categoria, "resposta": resposta}
 
