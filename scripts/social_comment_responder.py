@@ -125,9 +125,10 @@ def classify_and_generate_response(author_name: str, comment_text: str) -> Dict[
     elif any(w in t for w in ["consulta", "agendar", "agenda", "atende", "endereço", "endereco", "onde fica", "contato", "whatsapp"]):
         categoria = "INTERESSE_AGENDAMENTO"
         resposta = (
-            f"Olá, {nome}! Será uma grande honra recebê-la. Atendemos em Governador Valadares/MG com toda a estrutura "
-            f"e segurança do Protocolo Da Vinci. Para conhecer a disponibilidade da nossa agenda e tirar todas as suas dúvidas "
-            f"com nossa Consultora de Jornada, basta acessar o link em nossa bio ou nos chamar no WhatsApp institucional. "
+            f"Olá, {nome}! Será uma grande honra recebê-la. Atendemos em Governador Valadares/MG com todo o "
+            f"rigor técnico, segurança hospitalar e planejamento individualizado da Clínica Ello. Para conhecer a disponibilidade "
+            f"da nossa agenda e tirar todas as suas dúvidas com nossa Consultora de Jornada, basta acessar o link em nossa bio "
+            f"ou nos chamar no WhatsApp institucional. "
             f"— Equipe Dr. Isaías Cabral | CRM-MG 49.269 | RQE 33.376."
         )
 
@@ -135,20 +136,34 @@ def classify_and_generate_response(author_name: str, comment_text: str) -> Dict[
     elif any(w in t for w in ["dor", "recuperação", "recuperacao", "anestesia", "plasma", "renuvion", "cicatriz", "dreno", "pos", "pós", "tempo"]):
         categoria = "DUVIDA_ANATOMICA_GERAL"
         resposta = (
-            f"Olá, {nome}! Muito pertinente a sua pergunta. Em nosso protocolo cirúrgico estruturado, "
+            f"Olá, {nome}! Muito pertinente a sua pergunta. Em nosso planejamento cirúrgico estruturado, "
             f"priorizamos técnicas de mínima agressão tecidual e manejo avançado da recuperação para garantir conforto e previsibilidade. "
             f"Como cada organismo possui características anatômicas únicas, esses detalhes são detalhados minuciosamente na consulta pré-operatória. "
             f"— Dr. Isaías Cabral | CRM-MG 49.269 | RQE 33.376."
         )
 
-    # 4. Elogios / Apoio / Carinho
+    # 4. Elogios / Apoio / Carinho / Engajamento Geral (Humor inteligente + incentivo sutil a compartilhar)
     else:
         categoria = "ELOGIO_CORTESIA"
-        resposta = (
-            f"Muito obrigado pelo carinho e pela confiança em nosso trabalho, {nome}! "
-            f"Nosso compromisso é sempre levar informação médica séria, ética e fundamentada na ciência. "
-            f"Um abraço caloroso da nossa equipe!"
-        )
+        import random
+        variacoes = [
+            (
+                f"Fico muito feliz que tenha gostado, {nome}! 😄 Já aproveita e joga aquele 'olha só isso aqui' "
+                f"no grupo da família ou das amigas — com certeza tem alguém lá que precisa dessa clareza antes de inventar moda na internet! "
+                f"E me conta aqui: qual o próximo assunto que você quer que eu descomplique?"
+            ),
+            (
+                f"Muito obrigado pelo carinho, {nome}! 🙏 Se esse conteúdo fez sentido para você, faz a boa ação do dia: "
+                f"encaminha no grupo do WhatsApp! Informação médica séria compartilhada evita muita dor de cabeça e mito por aí. "
+                f"E já me diz: ficou alguma dúvida que deixei passar no vídeo?"
+            ),
+            (
+                f"Que alegria ler seu comentário, {nome}! Se você conhece alguém que vive com essa mesma dúvida na cabeça, "
+                f"manda esse vídeo direto pra ela no WhatsApp — você economiza horas de pesquisa no Google dela! 😉 "
+                f"Qual cirurgia ou procedimento você mais tem curiosidade de entender a fundo?"
+            )
+        ]
+        resposta = random.choice(variacoes)
 
     return {"categoria": categoria, "resposta": resposta}
 
@@ -188,15 +203,22 @@ def run_pipeline(mode: str = "report"):
             comment_id = c.get("id")
             author = c.get("author", {}).get("name") or c.get("authorName") or "Paciente"
             text = c.get("text") or ""
-            is_from_me = c.get("isFromMe", False) or c.get("isAuthor", False)
-            has_replies = c.get("hasReplies", False) or len(c.get("replies", [])) > 0
+            direction = c.get("direction", "inbound")
+            is_from_me = c.get("isFromMe", False) or c.get("isAuthor", False) or direction == "outbound"
+            resolved = c.get("resolved", False)
 
-            # TRAVA 1: Pular comentários do próprio perfil
+            # Trava estrita contra conflito de resposta: audita respostas existentes do perfil
+            replies = c.get("replies", [])
+            has_outbound_reply = any(r.get("direction") == "outbound" or r.get("isFromMe") for r in replies)
+            has_replies = c.get("hasReplies", False) or len(replies) > 0 or has_outbound_reply
+
+            # TRAVA 1: Pular comentários emitidos pelo próprio perfil/doutor
             if is_from_me:
                 continue
 
-            # TRAVA 2: Deduplicação / Idempotência (Já respondido no histórico ou na rede)
-            if comment_id in responded or has_replies:
+            # TRAVA 2: Deduplicação / Idempotência Absoluta
+            # Se já constar no banco local de auditoria, se já possuir resposta na rede ou se já estiver marcado como resolvido: PULA IMEDIATAMENTE
+            if comment_id in responded or has_replies or resolved:
                 total_skipped += 1
                 continue
 
