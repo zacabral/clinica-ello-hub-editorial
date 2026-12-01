@@ -1,0 +1,65 @@
+name: Social Listening & Resposta de Comentários 24/7 (mLabs MCP)
+
+on:
+  schedule:
+    # Executa automaticamente a cada 15 minutos, 24/7, fora da VM do Antigravity
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Modo de execução (live = responde e registra; report = apenas gera relatório)'
+        required: true
+        default: 'live'
+        type: choice
+        options:
+          - live
+          - report
+      force_report:
+        description: 'Forçar geração de relatório mesmo sem novos comentários'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mlabs-social-comment-responder
+  cancel-in-progress: false
+
+jobs:
+  monitor-and-respond:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do Hub Editorial
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Executar Motor de Comentários mLabs MCP
+        env:
+          MLABS_MCP_URL: 'https://mcp.mlabs.io/mcp'
+          MLABS_MCP_TOKEN: ${{ secrets.MLABS_MCP_TOKEN }}
+          MLABS_PROFILE_ID: ${{ vars.MLABS_PROFILE_ID || 'ext_ODUzMTc4MA.ZLSXIsQLm3dgBL-Vlf3i2m' }}
+        run: |
+          MODE="${{ inputs.mode || 'live' }}"
+          EXTRA_FLAGS=""
+          if [ "${{ inputs.force_report }}" = "true" ]; then
+            EXTRA_FLAGS="--force-report"
+          fi
+          python3 scripts/social_comment_responder.py --mode "$MODE" $EXTRA_FLAGS
+
+      - name: Persistir Log de Auditoria e Relatórios (somente se houver novos comentários)
+        run: |
+          if [ -n "$(git status --porcelain scripts/comments_audit_log.json docs/relatorios_comentarios/)" ]; then
+            git config user.name "Ello Social Listening Bot"
+            git config user.email "bot@clinicaello.com.br"
+            git add scripts/comments_audit_log.json docs/relatorios_comentarios/
+            git commit -m "chore(social-listening): registra auditoria de comentarios respondidos [skip ci]"
+            git push
+          else
+            echo "Nenhum novo comentário processado nesta janela; nenhum commit necessário."
+          fi
