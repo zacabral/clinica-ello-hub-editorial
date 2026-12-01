@@ -2,4 +2,6 @@
 .env.local
 *.secret
 __pycache__/
+scripts/daemon_responder.log
+
 

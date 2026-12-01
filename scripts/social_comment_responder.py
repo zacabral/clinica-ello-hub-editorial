@@ -18,9 +18,11 @@ import argparse
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 ENV_FILE = "/home/antigravity/.env"
-AUDIT_LOG_FILE = "/home/antigravity/zacabral/clinica-ello-hub-editorial/scripts/comments_audit_log.json"
-REPORTS_DIR = "/home/antigravity/zacabral/clinica-ello-hub-editorial/docs/relatorios_comentarios"
+AUDIT_LOG_FILE = os.path.join(SCRIPT_DIR, "comments_audit_log.json")
+REPORTS_DIR = os.path.join(REPO_ROOT, "docs", "relatorios_comentarios")
 
 def load_env():
     if os.path.exists(ENV_FILE):
@@ -41,7 +43,7 @@ PROFILE_ID = os.environ.get("MLABS_PROFILE_ID", "ext_ODUzMTc4MA.ZLSXIsQLm3dgBL-V
 def call_mcp(tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
     """Executa chamadas ao servidor MCP da mLabs."""
     if not MCP_TOKEN:
-        raise ValueError("MLABS_MCP_TOKEN não configurado em /home/antigravity/.env")
+        raise ValueError("MLABS_MCP_TOKEN não configurado via variável de ambiente/GitHub Secrets ou .env local.")
 
     headers = {
         "Authorization": f"Bearer {MCP_TOKEN}",
@@ -190,7 +192,7 @@ def classify_and_generate_response(author_name: str, comment_text: str) -> Dict[
 
     return {"categoria": categoria, "resposta": resposta}
 
-def run_pipeline(mode: str = "report"):
+def run_pipeline(mode: str = "report", force_report: bool = False):
     """Executa a varredura de posts, comentários e dispara ou gera relatório."""
     print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Iniciando Motor de Comentários (Modo: {mode.upper()})...")
     audit_log = load_audit_log()
@@ -279,13 +281,19 @@ def run_pipeline(mode: str = "report"):
                 }
                 total_responded += 1
 
-    audit_log["responded_comments"] = responded
-    audit_log["last_run"] = datetime.now().isoformat()
-    save_audit_log(audit_log)
+    if total_responded > 0:
+        audit_log["responded_comments"] = responded
+        audit_log["last_run"] = datetime.now().isoformat()
+        save_audit_log(audit_log)
+
+    # Só gera relatório em disco se houver novos comentários ou se --force-report for explicitamente solicitado
+    if not report_entries and not force_report:
+        print(f"Fila limpa (0 pendentes | {total_skipped} já respondidos ignorados). Nenhum relatório vazio gerado.")
+        return None, 0, total_skipped
 
     # Geração do Relatório de Social Listening & Auditoria
     os.makedirs(REPORTS_DIR, exist_ok=True)
-    report_filename = f"{REPORTS_DIR}/RELATORIO_SOCIAL_LISTENING_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
+    report_filename = os.path.join(REPORTS_DIR, f"RELATORIO_SOCIAL_LISTENING_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md")
 
     md_content = [
         f"# RELATÓRIO EXECUTIVO — SOCIAL LISTENING & TRIAGEM DE COMENTÁRIOS",
@@ -334,9 +342,10 @@ def run_pipeline(mode: str = "report"):
 def main():
     parser = argparse.ArgumentParser(description="Motor de Resposta a Comentários - Clínica Ello 2027")
     parser.add_argument("--mode", choices=["report", "live"], default="report", help="Modo: 'report' (homologação sem envio) ou 'live' (disparo em tempo real)")
+    parser.add_argument("--force-report", action="store_true", help="Força a geração de relatório mesmo quando não há novos comentários")
     args = parser.parse_args()
 
-    run_pipeline(mode=args.mode)
+    run_pipeline(mode=args.mode, force_report=args.force_report)
 
 if __name__ == "__main__":
     main()
